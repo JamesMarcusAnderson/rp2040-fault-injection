@@ -1,0 +1,40 @@
+; aafi_glitch.pio — deterministic crowbar glitcher for the RP2040 PIO.
+;
+; Wiring (configured by the firmware, see aafi_firmware.c):
+;   GP0  trigger in   — the victim raises this when the sensitive
+;                       operation starts (e.g. signature check entry).
+;   GP1  crowbar out  — drives the crowbar MOSFET gate, active high.
+;   IRQ 0 done        — raised to the ARM core when the pulse finishes.
+;
+; Per shot the host writes two words to the state machine TX FIFO:
+;   word 0: delay — PIO cycles to wait after the trigger before pulsing
+;   word 1: width — PIO cycles to hold the crowbar (see timing note)
+; The state machine blocks on the first pull until armed, so an unarmed
+; machine can never glitch.
+;
+; Timing model (all counts in PIO cycles, one instruction per cycle):
+;   Let T0 be the cycle the trigger pin is sampled high.
+;   The crowbar pin goes high at cycle T0 + delay + 2 and goes low at
+;   cycle T0 + delay + width + 3, so the pin is high for width + 1
+;   cycles. The extra cycles are the two SET instructions that bracket
+;   the pulse loop. The sequencer uses these measured cycles, never the
+;   nominal delay/width, when it maps a shot onto victim cycles.
+;   delay must be >= 1: with delay 0 the X-- loop wraps and never ends.
+;   At the 125 MHz default clock one cycle is 8 ns.
+
+.program aafi_glitch
+
+top:
+    pull block          ; word 0: delay -> OSR
+    mov x, osr          ; X = delay
+    pull block          ; word 1: width -> OSR
+    mov y, osr          ; Y = width
+    wait 1 pin 0        ; wait for the trigger pin to go high
+delay:
+    jmp x--, delay      ; burn `delay` cycles, one per iteration
+    set pins, 1         ; crowbar on
+pulse:
+    jmp y--, pulse      ; hold for `width` cycles
+    set pins, 0         ; crowbar off
+    irq 0               ; tell the ARM core the shot is done
+    jmp top             ; re-arm: wait for the next parameter pair
