@@ -19,46 +19,25 @@
 #include "aafi_seq.h"
 #include "aafi_pio_program.h"
 
-#include <string.h>
-
 static aafi_seq_class_t expected_class(int delay, int width)
 {
     int first = delay + 2;
     int last = delay + width + 2;
-    int overlaps_load = (first <= 49 && last >= 10);
-    int covers_decision = (first <= 82 && last >= 82);
-    if (overlaps_load) {
+    /* Crash takes precedence over bypass: a glitch that corrupts the
+     * load stops the device before the decision cycle is reached. */
+    if (first <= 49 && last >= 10)
         return AAFI_SEQ_CRASH;
-    }
-    if (covers_decision) {
+    if (first <= 82 && last >= 82)
         return AAFI_SEQ_BYPASS;
-    }
     return AAFI_SEQ_NO_EFFECT;
 }
 
 static void seq_config(aafi_seq_config_t *cfg)
 {
-    aafi_piosim_config_t pio_cfg;
-    memset(cfg, 0, sizeof(*cfg));
-    memset(&pio_cfg, 0, sizeof(pio_cfg));
-    pio_cfg.in_base = 0;
-    pio_cfg.set_base = 1;
-    pio_cfg.set_count = 1;
-    pio_cfg.out_base = 0;
-    pio_cfg.out_count = 32;
-    pio_cfg.jmp_pin = 0;
-    cfg->delay_min = 1;
-    cfg->delay_max = 100;
-    cfg->width_min = 1;
-    cfg->width_max = 20;
-    cfg->shots = 1;
-    cfg->trigger_cycle = 100;
+    aafi_seq_config_default(cfg);
     cfg->program = aafi_pio_program;
     cfg->program_len = AAFI_PIO_PROGRAM_LEN;
     cfg->program_origin = AAFI_PIO_PROGRAM_ORIGIN;
-    cfg->pio_cfg = pio_cfg;
-    cfg->crowbar_pin = 1;
-    cfg->trigger_pin = 0;
 }
 
 int main(void)
