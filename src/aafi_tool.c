@@ -177,20 +177,12 @@ static int cmd_sweep(int argc, char **argv)
 {
     aafi_seq_config_t cfg;
     aafi_seq_result_t res;
-    aafi_piosim_config_t pio_cfg;
     int arg;
 
-    cfg.delay_min = 1;
-    cfg.delay_max = 100;
-    cfg.width_min = 1;
-    cfg.width_max = 20;
-    cfg.shots = 1;
-    cfg.trigger_cycle = 100;
+    aafi_seq_config_default(&cfg);
     cfg.program = aafi_pio_program;
     cfg.program_len = AAFI_PIO_PROGRAM_LEN;
     cfg.program_origin = AAFI_PIO_PROGRAM_ORIGIN;
-    cfg.crowbar_pin = 1;
-    cfg.trigger_pin = 0;
 
     for (arg = 0; arg < argc; arg++) {
         if (strcmp(argv[arg], "--delay-min") == 0 && arg + 1 < argc) {
@@ -212,15 +204,6 @@ static int cmd_sweep(int argc, char **argv)
             return 1;
         }
     }
-
-    memset(&pio_cfg, 0, sizeof(pio_cfg));
-    pio_cfg.in_base = 0;
-    pio_cfg.set_base = 1;
-    pio_cfg.set_count = 1;
-    pio_cfg.out_base = 0;
-    pio_cfg.out_count = 32;
-    pio_cfg.jmp_pin = 0;
-    cfg.pio_cfg = pio_cfg;
 
     if (aafi_seq_run(&cfg, &res) != 0) {
         fprintf(stderr, "sweep: failed\n");

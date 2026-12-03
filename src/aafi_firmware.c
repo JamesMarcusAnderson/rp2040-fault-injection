@@ -6,7 +6,7 @@
  * reports the trigger-to-done timing from the free-running 1 MHz
  * timer. Register writes are the only hardware access, through the
  * HAL — which is why the identical source runs under the host test
- * harness with stubbed registers.
+ * harness with simulated registers.
  *
  * Clock note: the firmware does NOT reconfigure the PLL. It uses the
  * clock the boot stage configured (125 MHz on a stock Pico) and

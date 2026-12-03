@@ -28,6 +28,28 @@ const char *aafi_seq_class_name(aafi_seq_class_t cls)
     }
 }
 
+/* Bench defaults for the glitch sweep: the documented victim timing
+ * window and the PIO wiring of the bench. The program itself is the
+ * caller's. */
+void aafi_seq_config_default(aafi_seq_config_t *cfg)
+{
+    memset(cfg, 0, sizeof(*cfg));
+    cfg->delay_min = 1;
+    cfg->delay_max = 100;
+    cfg->width_min = 1;
+    cfg->width_max = 20;
+    cfg->shots = 1;
+    cfg->trigger_cycle = 100;
+    cfg->crowbar_pin = 1;
+    cfg->trigger_pin = 0;
+    cfg->pio_cfg.in_base = 0;
+    cfg->pio_cfg.set_base = 1;
+    cfg->pio_cfg.set_count = 1;
+    cfg->pio_cfg.out_base = 0;
+    cfg->pio_cfg.out_count = 32;
+    cfg->pio_cfg.jmp_pin = 0;
+}
+
 aafi_seq_class_t aafi_seq_classify(int64_t first, int64_t last)
 {
     int overlaps_load = (first <= AAFI_SEQ_VICTIM_LOAD_LAST &&

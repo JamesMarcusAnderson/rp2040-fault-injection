@@ -1,8 +1,9 @@
 /* aafi_aes.c — AES-128 encryption, written from the FIPS 197 spec.
  *
  * State is a 4x4 byte array in column-major order: state[4*col + row].
- * All constants below are derived from the spec's arithmetic, not copied:
- * the S-box comes from the GF(2^8) inverse plus the affine transform,
+ * All constants below are computed from the AES standard's arithmetic
+ * (FIPS 197); no external table is used. The S-box comes from the
+ * GF(2^8) inverse plus the affine transform,
  * the round constants are the successive xtime powers, MixColumns uses
  * the spec's polynomial multiplications.
  */

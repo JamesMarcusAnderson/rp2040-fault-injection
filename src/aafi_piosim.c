@@ -112,6 +112,50 @@ static void aafi_write_pin_group(uint32_t *pins,
     }
 }
 
+/* IN/OUT shift count: the 5-bit field, where 0 means a full 32. */
+static int piosim_shift_count(uint16_t instr)
+{
+    int count = instr & 31;
+    return count == 0 ? 32 : count;
+}
+
+/* Read a PIO source register (IN/MOV src field). Sources 3 (zero)
+ * and 4 (STATUS, modeled as zero) both read 0. */
+static uint32_t piosim_read_src(const aafi_piosim_t *sim, int src)
+{
+    switch (src) {
+    case 0: return sim->pins_in;
+    case 1: return sim->x;
+    case 2: return sim->y;
+    case 5: return sim->isr;
+    case 6: return sim->osr;
+    default: return 0;
+    }
+}
+
+/* Write a PIO destination (OUT/MOV dst field). Destination 5 is a
+ * jump: the value becomes the next PC. */
+static void piosim_write_dst(aafi_piosim_t *sim, int dst, uint32_t value,
+                             int *next_pc)
+{
+    switch (dst) {
+    case 0:
+        aafi_write_pin_group(&sim->pins_out, sim->cfg.out_base,
+                             sim->cfg.out_count, value);
+        break;
+    case 1: sim->x = value; break;
+    case 2: sim->y = value; break;
+    case 4:
+        aafi_write_pin_group(&sim->pins_dir, sim->cfg.out_base,
+                             sim->cfg.out_count, value);
+        break;
+    case 5: *next_pc = (int)(value & 31u); break;
+    case 6: sim->isr = value; sim->isr_count = 0; break;
+    case 7: sim->osr = value; sim->osr_count = 0; break;
+    default: break;
+    }
+}
+
 /* One cycle. Returns 1 if the instruction retired, 0 if it stalled. */
 static int aafi_piosim_exec(aafi_piosim_t *sim, uint16_t instr, int *next_pc)
 {
@@ -167,29 +211,10 @@ static int aafi_piosim_exec(aafi_piosim_t *sim, uint16_t instr, int *next_pc)
     }
     case 2: { /* IN */
         int src = (instr >> 5) & 7;
-        int count = instr & 31;
-        int i;
-        uint32_t value = 0;
-        if (count == 0) {
-            count = 32;
-        }
-        if (src == 0) {
-            value = sim->pins_in;
-        } else if (src == 1) {
-            value = sim->x;
-        } else if (src == 2) {
-            value = sim->y;
-        } else if (src == 3) {
-            value = 0;
-        } else if (src == 4) {
-            value = 0; /* STATUS: modeled as zero (not used by our program) */
-        } else if (src == 5) {
-            value = sim->isr;
-        } else if (src == 6) {
-            value = sim->osr;
-        }
+        int count = piosim_shift_count(instr);
+        uint32_t value = piosim_read_src(sim, src);
         /* Shift right: new bits enter at the top, LSB first from source. */
-        for (i = 0; i < count; i++) {
+        for (int i = 0; i < count; i++) {
             sim->isr = (sim->isr >> 1) | (((value >> i) & 1u) << 31);
             sim->isr_count++;
         }
@@ -207,36 +232,14 @@ static int aafi_piosim_exec(aafi_piosim_t *sim, uint16_t instr, int *next_pc)
     }
     case 3: { /* OUT */
         int dst = (instr >> 5) & 7;
-        int count = instr & 31;
-        int i;
+        int count = piosim_shift_count(instr);
         uint32_t value = 0;
-        if (count == 0) {
-            count = 32;
-        }
-        for (i = 0; i < count; i++) {
+        for (int i = 0; i < count; i++) {
             value |= ((sim->osr >> i) & 1u) << i;
         }
         sim->osr >>= count;
         sim->osr_count += count;
-        if (dst == 0) {
-            aafi_write_pin_group(&sim->pins_out, sim->cfg.out_base,
-                                 sim->cfg.out_count, value);
-        } else if (dst == 1) {
-            sim->x = value;
-        } else if (dst == 2) {
-            sim->y = value;
-        } else if (dst == 4) {
-            aafi_write_pin_group(&sim->pins_dir, sim->cfg.out_base,
-                                 sim->cfg.out_count, value);
-        } else if (dst == 5) {
-            *next_pc = (int)(value & 31u);
-        } else if (dst == 6) {
-            sim->isr = value;
-            sim->isr_count = 0;
-        } else if (dst == 7) {
-            sim->osr = value;
-            sim->osr_count = 0;
-        }
+        piosim_write_dst(sim, dst, value, next_pc);
         if (sim->osr_count >= 32) {
             /* autopull */
             if (sim->tx_count > 0) {
@@ -293,46 +296,13 @@ static int aafi_piosim_exec(aafi_piosim_t *sim, uint16_t instr, int *next_pc)
         int dst = (instr >> 5) & 7;
         int op = (instr >> 3) & 3;
         int src = instr & 7;
-        uint32_t value = 0;
-        if (src == 0) {
-            value = sim->pins_in;
-        } else if (src == 1) {
-            value = sim->x;
-        } else if (src == 2) {
-            value = sim->y;
-        } else if (src == 3) {
-            value = 0;
-        } else if (src == 4) {
-            value = 0; /* STATUS: modeled as zero */
-        } else if (src == 5) {
-            value = sim->isr;
-        } else if (src == 6) {
-            value = sim->osr;
-        }
+        uint32_t value = piosim_read_src(sim, src);
         if (op == 1) {
             value = ~value;
         } else if (op == 2) {
             value = aafi_reverse32(value);
         }
-        if (dst == 0) {
-            aafi_write_pin_group(&sim->pins_out, sim->cfg.out_base,
-                                 sim->cfg.out_count, value);
-        } else if (dst == 1) {
-            sim->x = value;
-        } else if (dst == 2) {
-            sim->y = value;
-        } else if (dst == 4) {
-            aafi_write_pin_group(&sim->pins_dir, sim->cfg.out_base,
-                                 sim->cfg.out_count, value);
-        } else if (dst == 5) {
-            *next_pc = (int)(value & 31u);
-        } else if (dst == 6) {
-            sim->isr = value;
-            sim->isr_count = 0;
-        } else if (dst == 7) {
-            sim->osr = value;
-            sim->osr_count = 0;
-        }
+        piosim_write_dst(sim, dst, value, next_pc);
         break;
     }
     case 6: { /* IRQ */
