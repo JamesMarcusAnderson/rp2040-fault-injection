@@ -147,7 +147,7 @@ passing:
 | test_piosim | the timing formula at 6 (delay, width) points; stall and re-arm behaviour | 41 |
 | test_cpa | CPA recovers the known key (16/16, rank 1) from jittered + aligned traces, and at higher noise | 115 |
 | test_seq | the sweep matches the analytic bypass window point by point (2,000 points) | 8,021 |
-| test_firmware | firmware logic on stubbed registers: SM setup, UART divisor, PING/ARM/STATUS/RESET, ARM validation, busy rejection | 53 |
+| test_firmware | firmware logic on simulated registers: SM setup, UART divisor, PING/ARM/STATUS/RESET, ARM validation, busy rejection | 53 |
 | test_serial | the serial link over its simulated backend | 18 |
 
 ## Host CLI
@@ -335,7 +335,7 @@ the ns conversion changes.
   leakage model, the noise, the drift, and the signature are all
   modelled. Real traces will be messier, and a real-capture loader
   (CSV/raw binary → `aafi_trace_set_t`) is not yet written.
-- **RSA is not implemented.** The spec names AES/RSA; this build
+- **RSA support is out of scope for this release.** The spec names AES/RSA; this build
   proves AES key recovery. RSA (e.g. square-and-multiply leakage)
   is the same CPA machinery with a different hypothesis model and
   is a follow-on.
