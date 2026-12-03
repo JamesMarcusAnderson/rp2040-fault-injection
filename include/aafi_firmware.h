@@ -5,7 +5,7 @@
  * arms it with a (delay, width) pair over the UART command link, and
  * reports the trigger-to-done timing. The same source compiles for
  * the RP2040 target and, with AAFI_HOST_TEST defined, for the host
- * test harness (the HAL stubs the registers there).
+ * test harness (the HAL simulates the registers there).
  *
  * Command protocol (115200 8N1, one line per command, LF-terminated):
  *   PING            -> "PONG aafi <version>\n"

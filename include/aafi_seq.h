@@ -80,6 +80,11 @@ const char *aafi_seq_class_name(aafi_seq_class_t cls);
  * [first, last] (inclusive). */
 aafi_seq_class_t aafi_seq_classify(int64_t first, int64_t last);
 
+/* Bench defaults for the glitch sweep: the documented victim timing
+ * window and the PIO wiring of the bench. The program itself is the
+ * caller's. */
+void aafi_seq_config_default(aafi_seq_config_t *cfg);
+
 /* Run the full sweep. Returns 0 on success, -1 on bad args or
  * allocation failure. */
 int aafi_seq_run(const aafi_seq_config_t *cfg, aafi_seq_result_t *res);

@@ -2,13 +2,13 @@
  *
  * Part of the AutistAudit fault-injection engine (aafi). No vendor SDK,
  * no copied headers: these are the register addresses and bit fields
- * the firmware touches, taken from the RP2040 datasheet memory map.
+ * the firmware touches, with addresses from the RP2040 datasheet memory map.
  * Only the registers the firmware actually uses are defined here.
  *
  * Hardware access goes through aafi_hw_read / aafi_hw_write. On the
  * real target those are volatile pointer accesses. When AAFI_HOST_TEST
  * is defined (host test build), they are functions the test harness
- * provides, backed by a stub register array — so the exact same
+ * provides, backed by a simulated register array — so the exact same
  * firmware source is exercised on this machine.
  *
  * Pinout (firmware default):
